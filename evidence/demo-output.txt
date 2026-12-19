@@ -1,0 +1,37 @@
+Alice Pay Address: veil1eyJ2IjoxLCJuYW1lIjoiQWxpY2UiLCJkaXNjb…
+Bob   Pay Address: veil1eyJ2IjoxLCJuYW1lIjoiQm9iIiwiZGlzY292Z…
+
+1) Alice shields 100 USDT (mint — public boundary event)
+   note commitment: 7c6712e97683302259fff135…
+   Alice shielded balance: 100 USDT
+
+2) Copilot parses: "Pay Bob 30 USDT privately"
+   plan: {"action":"transfer","amount":30,"token":"USDT","recipient":"Bob"}
+   warning: Shielded transfers hide the amount and both parties. The receiver only needs your Pay Address — never share your keyring or seed phrase. 
+
+3) Shielded transfer Alice -> Bob (30 USDT)
+   spent nullifiers: [ '1fc3d27ed540484d…' ]
+   Alice balance: 70 | Bob balance: 30 
+
+4) What a chain observer sees:
+   notes on chain: 3 (commitments + ciphertexts only)
+   boundary events: ["mint:100"]
+   shielded 30 USDT transfer visible? false 
+
+5) Selective disclosure: Alice proves her 100 USDT deposit to an auditor
+   receipt reveals: {"token":"USDT","amount":100}
+   verification: true 
+
+6) Bob withdraws 30 USDT to his EVM wallet (burn — public boundary)
+   Bob shielded balance: 0 
+
+7) Live-mode SDK code for the same transfer (BSC, AnomaPay):
+// AnomaPay SDK — shielded transfer on BSC
+import { TransferBuilder, TransferBackendClient, ParametersDraftResolver, PayloadBuilder, decodePayAddress }
+  from "@anomaorg/anoma-app-sdk";
+
+const transferBuilder = await TransferBuilder.init();
+const resolver = new ParametersDraftResolver(transferBuilder, keyring); 
+…
+
+Demo complete. No real funds moved; switch AnomaPayAdapter to live mode with Heliax credentials for real shielded transfers.

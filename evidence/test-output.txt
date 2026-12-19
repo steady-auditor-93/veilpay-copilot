@@ -1,0 +1,17 @@
+✔ pay address round-trips and validates (10.269021ms)
+✔ mint -> shielded transfer -> burn conserves value (12.947711ms)
+✔ observer view hides shielded amounts and parties (2.987233ms)
+✔ double-spend and overspend are rejected (4.342137ms)
+✔ selective disclosure receipt verifies and detects tampering (2.408454ms)
+✔ intent parser: English transfer (1.420942ms)
+✔ intent parser: Chinese transfer, mint, burn (1.004507ms)
+✔ intent parser flags missing fields (0.330066ms)
+✔ adapter demo mode runs the full flow; live mode refuses without credentials (5.11804ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 175.486904

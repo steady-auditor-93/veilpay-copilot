@@ -1,0 +1,4 @@
+solc version: 0.8.28+commit.7893614a.Emscripten.clang
+compile: OK
+bytecode bytes: 2847
+abi functions: anchor, anchoredAt, verify
