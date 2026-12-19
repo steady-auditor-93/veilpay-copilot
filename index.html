@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VeilPay Copilot — Onchain Privacy Made Easy</title>
+<style>
+  :root{--bg:#0b0e14;--card:#141a26;--line:#24304a;--txt:#e8edf7;--mut:#93a3c0;--acc:#f0b90b;--ok:#2ecc71;--warn:#ff9f43}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.55 system-ui,sans-serif}
+  header{padding:28px 20px 8px;max-width:980px;margin:auto}
+  h1{margin:0 0 6px;font-size:30px} h1 span{color:var(--acc)}
+  .sub{color:var(--mut);max-width:760px}
+  main{max-width:980px;margin:auto;padding:16px 20px 48px;display:grid;gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .card h2{margin:0 0 10px;font-size:19px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  button{background:var(--acc);color:#141414;border:0;border-radius:9px;padding:9px 14px;font-weight:650;cursor:pointer}
+  button.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+  input,select{background:#0d1220;color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:9px 11px}
+  input[type=text]{flex:1;min-width:260px}
+  code{word-break:break-all;color:#bcd0ff}
+  pre{background:#0d1220;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font-size:13px;white-space:pre-wrap}
+  .mut{color:var(--mut)} .ok{color:var(--ok)} .warn{color:var(--warn)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:760px){.grid{grid-template-columns:1fr}}
+  .bal{font-size:26px;font-weight:750}
+  ul{margin:6px 0;padding-left:20px}
+  .tag{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:2px 10px;font-size:12px;color:var(--mut);margin-right:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>VeilPay <span>Copilot</span></h1>
+  <p class="sub">Shielded payments on BNB Chain, explained in plain words. Tell the copilot what you want —
+  <i>“Pay Bob 20 USDT privately”</i> — and it builds the AnomaPay plan, shows exactly what stays private
+  and what becomes public, then executes it. Demo mode runs a real local shielded pool (AES-GCM notes,
+  hash commitments, nullifiers); live mode switches to the AnomaPay SDK on BSC.</p>
+  <p><span class="tag">BNB Chain Privacy Hackathon</span><span class="tag">AnomaPay track · $10,000</span><span class="tag">LLM-assisted</span></p>
+</header>
+<main>
+  <section class="card">
+    <h2>1 · Ask the copilot</h2>
+    <div class="row">
+      <input id="intent" type="text" value="Pay Bob 30 USDT privately" aria-label="payment intent">
+      <button id="parseBtn">Build plan</button>
+      <button id="execBtn" class="ghost">Execute plan</button>
+    </div>
+    <div id="planOut"></div>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Alice</h2>
+      <div class="bal"><span id="aliceBal">–</span> <small class="mut">USDT shielded</small></div>
+      <p class="mut">Pay Address<br><code id="aliceAddr"></code></p>
+      <div class="row">
+        <button id="mintBtn">Shield 100 USDT (mint)</button>
+        <button id="receiptBtn" class="ghost">Auditor receipt</button>
+      </div>
+      <div id="aliceOut"></div>
+    </section>
+    <section class="card">
+      <h2>Bob</h2>
+      <div class="bal"><span id="bobBal">–</span> <small class="mut">USDT shielded</small></div>
+      <p class="mut">Pay Address<br><code id="bobAddr"></code></p>
+      <div class="row"><button id="burnBtn" class="ghost">Withdraw all (burn)</button></div>
+      <div id="bobOut"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>2 · What a chain observer sees</h2>
+    <p class="mut">Deposits and withdrawals are public boundary events. Shielded transfers publish only
+    nullifiers and encrypted notes — no amounts, no sender↔receiver link.</p>
+    <pre id="observer"></pre>
+  </section>
+
+  <section class="card">
+    <h2>3 · The live-mode code for your plan</h2>
+    <pre id="sdkOut">Build a plan above to see the AnomaPay SDK calls.</pre>
+  </section>
+</main>
+<script type="module">
+import { AnomaPayAdapter } from "./lib/anomapay-adapter.js";
+import { createDisclosureReceipt, verifyDisclosureReceipt } from "./lib/shielded-pool.js";
+import { parseIntent, sdkSnippet } from "./lib/intent-parser.js";
+
+const adapter = new AnomaPayAdapter({ mode: "demo" });
+const alice = await adapter.createAccount("Alice");
+const bob = await adapter.createAccount("Bob");
+const people = { Alice: alice, Bob: bob };
+let lastMintCommitment = null;
+let currentPlan = null;
+
+const $ = (id) => document.getElementById(id);
+$("aliceAddr").textContent = alice.payAddress;
+$("bobAddr").textContent = bob.payAddress;
+
+async function refresh() {
+  $("aliceBal").textContent = await adapter.balance(alice, "USDT");
+  $("bobBal").textContent = await adapter.balance(bob, "USDT");
+  const view = adapter.pool.publicLedgerView();
+  $("observer").textContent = JSON.stringify({
+    boundaryEvents: view.boundaryEvents,
+    spentNullifiers: view.spentNullifiers.map((n) => n.slice(0, 18) + "…"),
+    notes: view.notes.map((n) => ({ commitment: n.commitment.slice(0, 18) + "…", ciphertext: n.ciphertext.slice(0, 28) + "…" })),
+  }, null, 2);
+}
+
+$("mintBtn").onclick = async () => {
+  lastMintCommitment = await adapter.mint(alice, "USDT", 100, "0xAliceEvmWallet");
+  $("aliceOut").innerHTML = `<p class="ok">Shielded 100 USDT. Note commitment <code>${lastMintCommitment.slice(0, 24)}…</code></p>`;
+  refresh();
+};
+
+$("receiptBtn").onclick = async () => {
+  if (!lastMintCommitment) { $("aliceOut").innerHTML = `<p class="warn">Shield some USDT first.</p>`; return; }
+  const receipt = await createDisclosureReceipt(adapter.pool, alice, lastMintCommitment, ["token", "amount"]);
+  const ok = await verifyDisclosureReceipt(receipt);
+  $("aliceOut").innerHTML = `<p>Auditor receipt reveals only: <code>${JSON.stringify(receipt.revealed)}</code><br>Verification: <b class="${ok ? "ok" : "warn"}">${ok ? "valid ✓" : "invalid"}</b> — other notes and balance stay hidden.</p>`;
+};
+
+$("burnBtn").onclick = async () => {
+  const bal = await adapter.balance(bob, "USDT");
+  if (!bal) { $("bobOut").innerHTML = `<p class="warn">Nothing to withdraw yet.</p>`; return; }
+  await adapter.burn(bob, "USDT", bal, "0xBobEvmWallet");
+  $("bobOut").innerHTML = `<p class="ok">Withdrew ${bal} USDT to Bob's EVM wallet.</p>`;
+  refresh();
+};
+
+function showPlan(plan) {
+  currentPlan = plan;
+  $("planOut").innerHTML = `
+    <p><b>Action:</b> ${plan.action} · <b>Amount:</b> ${plan.amount ?? "?"} ${plan.token} · <b>Recipient:</b> ${plan.recipient ?? "—"}</p>
+    <ul>${plan.steps.map((s) => `<li>${s}</li>`).join("")}</ul>
+    ${plan.warnings.map((w) => `<p class="warn">⚠ ${w}</p>`).join("")}
+    ${plan.ready ? `<p class="ok">Ready to execute.</p>` : `<p class="warn">Missing: ${plan.missing.join(", ")}</p>`}`;
+  $("sdkOut").textContent = sdkSnippet(plan);
+}
+
+$("parseBtn").onclick = () => showPlan(parseIntent($("intent").value));
+$("execBtn").onclick = async () => {
+  const plan = currentPlan || parseIntent($("intent").value);
+  showPlan(plan);
+  if (!plan.ready) return;
+  try {
+    if (plan.action === "mint") {
+      lastMintCommitment = await adapter.mint(alice, plan.token, plan.amount, "0xAliceEvmWallet");
+    } else if (plan.action === "burn") {
+      await adapter.burn(alice, plan.token, plan.amount, "0xAliceEvmWallet");
+    } else {
+      const receiver = people[plan.recipient];
+      if (!receiver) throw new Error("Demo knows Alice and Bob — try “Pay Bob 30 USDT privately”.");
+      await adapter.transfer(alice, receiver.payAddress, plan.token, plan.amount);
+    }
+    $("planOut").innerHTML += `<p class="ok">Executed ✓ — check the observer view below: the shielded amount is nowhere in it.</p>`;
+  } catch (e) {
+    $("planOut").innerHTML += `<p class="warn">${e.message}</p>`;
+  }
+  refresh();
+};
+
+showPlan(parseIntent($("intent").value));
+refresh();
+</script>
+</body>
+</html>

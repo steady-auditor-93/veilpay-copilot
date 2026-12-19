@@ -1,0 +1,1 @@
+{"description":"VeilPay Copilot — LLM-assisted shielded payments on BNB Chain with AnomaPay (BNB Chain Privacy Hackathon, AnomaPay track)","engines":{"node":">=22"},"license":"MIT","name":"veilpay-copilot","private":true,"scripts":{"demo":"node demo.mjs","serve":"node serve.mjs","test":"node --test test/veilpay.test.js"},"type":"module","version":"1.0.0"}
